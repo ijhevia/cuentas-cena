@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cuentas de la cena</title>
+<title>A escote</title>
 <!-- Para añadirla a la pantalla de inicio: icono propio y abrir a pantalla completa -->
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" href="icono-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Cuentas">
+<meta name="apple-mobile-web-app-title" content="A escote">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
@@ -88,7 +88,7 @@
 <body>
 <main>
   <div class="titulo">
-    <h1 class="titular"><img src="icono-180.png" alt="" width="36" height="36">Cuentas de la cena</h1>
+    <h1 class="titular"><img src="icono-180.png" alt="" width="36" height="36">A escote</h1>
     <button type="button" id="abrirCalc" aria-label="Calculadora" title="Calculadora"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="3.5" rx="0.8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></button>
   </div>
 
@@ -395,7 +395,7 @@ $('archivoCopia').onchange = async ev => {
   let copia;
   try { copia = JSON.parse(await f.text()); } catch (e) { copia = null; }
   if (copia?.app !== 'cuentas-cena' || !copia.cenas || typeof copia.cenas !== 'object') {
-    return alert('Ese archivo no es una copia de Cuentas de la cena.');
+    return alert('Ese archivo no es una copia de A escote.');
   }
   const cenas = leerTodas();
   let nuevas = 0, actualizadas = 0;
