@@ -35,8 +35,8 @@
   input[type="date"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; text-align:left; }
   input[type="date"]::-webkit-date-and-time-value { text-align:left; }
   button { cursor:pointer; }
-  /* Fecha, bebida y cuota en una sola fila; la fecha un poco más ancha. */
-  .datos { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; }
+  /* Bebida y cuota en una sola fila. */
+  .datos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .datos label { min-width:0; }
   .datos input { display:block; padding:10px 8px; }
   .alta { display:flex; gap:8px; }
@@ -60,7 +60,7 @@
   .fila .actual { border-color:var(--acento); border-width:2px; }
   /* Calculadora */
   .titulo { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  .titulo button { font-size:1.4rem; padding:6px 12px; }
+  .titulo button { display:flex; align-items:center; justify-content:center; width:48px; padding:0; color:var(--acento); }
   dialog { border:1px solid var(--borde); border-radius:12px; background:var(--caja); color:var(--texto);
            padding:14px; width:min(340px, calc(100% - 32px)); }
   dialog::backdrop { background:rgba(0,0,0,.45); }
@@ -76,7 +76,7 @@
 <main>
   <div class="titulo">
     <h1>Cuentas de la cena</h1>
-    <button type="button" id="abrirCalc" aria-label="Calculadora" title="Calculadora">🧮</button>
+    <button type="button" id="abrirCalc" aria-label="Calculadora" title="Calculadora"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="3.5" rx="0.8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></button>
   </div>
 
   <dialog id="calc" aria-label="Calculadora">
@@ -90,9 +90,6 @@
   <div class="guardado" id="guardado" role="status">Cargando…</div>
 
   <section class="caja datos">
-    <label>Fecha
-      <input id="fecha" type="date">
-    </label>
     <label>Bebida (€)
       <input id="bebida" inputmode="decimal" placeholder="0" aria-label="Total bebida (€)">
     </label>
@@ -224,7 +221,6 @@ function actualizar() {
 }
 
 function mostrar() {
-  $('fecha').value = estado.fecha;
   $('bebida').value = estado.bebida;
   $('cuota').value = estado.cuota;
   pintarLista();
@@ -259,7 +255,6 @@ function cargar() {
   aviso('Los datos se guardan solo en este móvil');
 }
 
-$('fecha').onchange = ev => { estado.fecha = ev.target.value || hoy(); ev.target.value = estado.fecha; editado(); };
 $('bebida').oninput = ev => { estado.bebida = ev.target.value; editado(); };
 $('cuota').oninput = ev => { estado.cuota = ev.target.value; editado(); };
 
