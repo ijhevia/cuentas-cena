@@ -19,7 +19,8 @@ self.addEventListener('fetch', ev => {
   if (ev.request.method !== 'GET' || new URL(ev.request.url).origin !== location.origin) return;
   ev.respondWith(caches.open(CACHE).then(async cache => {
     const guardada = await cache.match(ev.request, { ignoreSearch: true });
-    const red = fetch(ev.request)
+    // no-cache: preguntar siempre a GitHub si hay versión nueva (sin esperar los 10 minutos de su caché).
+    const red = fetch(ev.request, { cache: 'no-cache' })
       .then(r => { if (r.ok) cache.put(ev.request, r.clone()); return r; })
       .catch(() => guardada);
     ev.waitUntil(red.catch(() => {}));
