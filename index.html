@@ -70,6 +70,8 @@
   .ancho { width:100%; }
   .nota { font-size:.85rem; color:var(--suave); text-align:center; margin:6px 0 0; }
   /* Calculadora */
+  .titular { display:flex; align-items:center; gap:10px; }
+  .titular img { border-radius:9px; flex:none; }
   .titulo { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .titulo button { display:flex; align-items:center; justify-content:center; width:48px; padding:0; color:var(--acento); }
   dialog { border:1px solid var(--borde); border-radius:12px; background:var(--caja); color:var(--texto);
@@ -86,7 +88,7 @@
 <body>
 <main>
   <div class="titulo">
-    <h1>Cuentas de la cena</h1>
+    <h1 class="titular"><img src="icono-180.png" alt="" width="36" height="36">Cuentas de la cena</h1>
     <button type="button" id="abrirCalc" aria-label="Calculadora" title="Calculadora"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2.5"/><rect x="7.5" y="5.5" width="9" height="3.5" rx="0.8"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01"/></svg></button>
   </div>
 
