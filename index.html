@@ -60,6 +60,15 @@
   .fila .actual { border-color:var(--acento); border-width:2px; }
   .historico { margin-top:12px; }
   .copias button { flex:1; }
+  /* Pestañas Cena / Histórico / Copia */
+  .pestanas { display:flex; gap:4px; background:var(--caja); border:1px solid var(--borde); border-radius:10px;
+              padding:4px; margin-bottom:12px; }
+  .pestanas button { flex:1; border:0; background:transparent; min-height:40px; border-radius:7px;
+                     font-weight:600; color:var(--suave); }
+  .pestanas button[aria-selected="true"] { background:var(--acento); color:var(--caja); }
+  /* Botón de cerrar la cena */
+  .ancho { width:100%; }
+  .nota { font-size:.85rem; color:var(--suave); text-align:center; margin:6px 0 0; }
   /* Calculadora */
   .titulo { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .titulo button { display:flex; align-items:center; justify-content:center; width:48px; padding:0; color:var(--acento); }
@@ -91,6 +100,14 @@
 
   <div class="guardado" id="guardado" role="status">Cargando…</div>
 
+  <nav class="pestanas" role="tablist">
+    <button type="button" role="tab" data-panel="panelCena" aria-selected="true">Cena</button>
+    <button type="button" role="tab" data-panel="panelHistorico" aria-selected="false">Histórico</button>
+    <button type="button" role="tab" data-panel="panelCopia" aria-selected="false">Copia</button>
+  </nav>
+
+  <div id="panelCena" role="tabpanel">
+
   <section class="caja datos">
     <label>Fecha
       <input id="fecha" type="date">
@@ -111,23 +128,23 @@
   <div id="lista"></div>
 
   <section class="caja resumen" id="resumen"></section>
-  <button id="nueva">Nueva cena</button>
+  <button id="nueva" class="principal ancho">Cerrar y empezar otra cena</button>
+  <p class="nota">✓ La cena se guarda sola. Al cerrarla queda en el Histórico.</p>
+  </div>
 
-  <details class="caja historico">
-    <summary>Histórico de cenas</summary>
+  <section class="caja" id="panelHistorico" role="tabpanel" hidden>
     <div id="historico"></div>
-  </details>
+  </section>
 
-  <details class="caja historico">
-    <summary>Copia de seguridad</summary>
-    <p class="detalle">Las cenas solo están guardadas en este móvil. Si cambias de móvil o borras la app,
+  <section class="caja" id="panelCopia" role="tabpanel" hidden>
+    <p class="detalle" id="textoCopia">Las cenas solo están guardadas en este móvil. Si cambias de móvil o borras la app,
       se pierden: haz una copia de vez en cuando y guárdala fuera (en Archivos, WhatsApp, correo…).</p>
     <div class="fila copias">
       <button type="button" id="exportar">Exportar copia</button>
       <button type="button" id="importar">Importar copia</button>
     </div>
     <input type="file" id="archivoCopia" accept=".json,application/json" hidden>
-  </details>
+  </section>
 </main>
 
 <script>
@@ -230,7 +247,7 @@ function actualizar() {
     const final = $('final' + f.id);
     final.textContent = f.final > 0 ? 'Tiene que pagar ' + euros(f.final)
                       : f.final < 0 ? 'Tiene que recibir ' + euros(-f.final)
-                      : 'En paz';
+                      : 'Ni paga ni recibe';
     final.className = 'final ' + (f.final > 0 ? 'paga' : f.final < 0 ? 'recibe' : '');
   }
   $('resumen').replaceChildren(...[
@@ -331,7 +348,7 @@ function pintarHistorico() {
     const fecha = String(h.fecha || '').split('-').reverse().join('/') || 'Sin fecha';
     const abrirla = crear('button', { type: 'button', className: 'abrir' + (h.id === cena.id ? ' actual' : ''),
       textContent: `${fecha} · ${h.resumen?.comensales ?? 0} ${h.resumen?.comensales === 1 ? 'comensal' : 'comensales'} · ${euros(h.resumen?.total ?? 0)}`,
-      onclick: () => { abrir(h.id); scrollTo(0, 0); } });
+      onclick: () => { abrir(h.id); verPestana('panelCena'); } });
     const borrar = crear('button', { type: 'button', textContent: '✕', ariaLabel: 'Borrar la cena del ' + fecha,
       onclick: () => borrarCena(h.id, fecha) });
     return crear('div', { className: 'fila' }, abrirla, borrar);
@@ -408,7 +425,23 @@ $('alta').onsubmit = ev => {
 };
 
 // La cena anterior se queda en el histórico.
-$('nueva').onclick = () => { empezarNueva(); scrollTo(0, 0); };
+$('nueva').onclick = async () => {
+  const habia = estado.personas.length > 0;
+  empezarNueva();
+  if (habia) aviso('La cena anterior ha quedado en el Histórico');
+  scrollTo(0, 0);
+};
+
+// ---- Pestañas ----
+function verPestana(id) {
+  for (const b of document.querySelectorAll('.pestanas button')) {
+    const activa = b.dataset.panel === id;
+    b.setAttribute('aria-selected', activa);
+    $(b.dataset.panel).hidden = !activa;
+  }
+  scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll('.pestanas button')) b.onclick = () => verPestana(b.dataset.panel);
 
 // ---- Calculadora ----
 // Recuerda el último campo de importe tocado para poder poner ahí el resultado.
