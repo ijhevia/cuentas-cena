@@ -35,8 +35,8 @@
   input[type="date"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; text-align:left; }
   input[type="date"]::-webkit-date-and-time-value { text-align:left; }
   button { cursor:pointer; }
-  /* Bebida y cuota en una sola fila. */
-  .datos { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  /* Fecha, bebida y cuota en una sola fila; la fecha un poco más ancha. */
+  .datos { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; }
   .datos label { min-width:0; }
   .datos input { display:block; padding:10px 8px; }
   .alta { display:flex; gap:8px; }
@@ -58,6 +58,8 @@
   .fila { display:flex; gap:8px; margin-top:8px; }
   .fila .abrir { flex:1; text-align:left; }
   .fila .actual { border-color:var(--acento); border-width:2px; }
+  .historico { margin-top:12px; }
+  .copias button { flex:1; }
   /* Calculadora */
   .titulo { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .titulo button { display:flex; align-items:center; justify-content:center; width:48px; padding:0; color:var(--acento); }
@@ -90,6 +92,9 @@
   <div class="guardado" id="guardado" role="status">Cargando…</div>
 
   <section class="caja datos">
+    <label>Fecha
+      <input id="fecha" type="date">
+    </label>
     <label>Bebida (€)
       <input id="bebida" inputmode="decimal" placeholder="0" aria-label="Total bebida (€)">
     </label>
@@ -107,13 +112,30 @@
 
   <section class="caja resumen" id="resumen"></section>
   <button id="nueva">Nueva cena</button>
+
+  <details class="caja historico">
+    <summary>Histórico de cenas</summary>
+    <div id="historico"></div>
+  </details>
+
+  <details class="caja historico">
+    <summary>Copia de seguridad</summary>
+    <p class="detalle">Las cenas solo están guardadas en este móvil. Si cambias de móvil o borras la app,
+      se pierden: haz una copia de vez en cuando y guárdala fuera (en Archivos, WhatsApp, correo…).</p>
+    <div class="fila copias">
+      <button type="button" id="exportar">Exportar copia</button>
+      <button type="button" id="importar">Importar copia</button>
+    </div>
+    <input type="file" id="archivoCopia" accept=".json,application/json" hidden>
+  </details>
 </main>
 
 <script>
 const hoy = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
 const vacio = () => ({ fecha: hoy(), bebida: '', cuota: '5', anfitrion: null, siguienteId: 1, personas: [] });
-
-
+const nuevoId = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+// La cena abierta.
+let cena = { id: nuevoId() };
 let estado = vacio();
 
 const $ = id => document.getElementById(id);
@@ -221,40 +243,156 @@ function actualizar() {
 }
 
 function mostrar() {
+  $('fecha').value = estado.fecha;
   $('bebida').value = estado.bebida;
   $('cuota').value = estado.cuota;
   pintarLista();
 }
 
 // ---- Guardado en este móvil ----
-// Solo se guarda la cena del momento, en el propio móvil, para no perderla
-// si se cierra la app a mitad de cena. No se envía nada a ningún sitio.
-const CLAVE = 'cuentas-cena:actual';
+// Las cenas se guardan solo en el propio móvil (localStorage). No se envía nada a ningún sitio.
+const CLAVE = 'cuentas-cena:cenas';
+const CLAVE_ANTIGUA = 'cuentas-cena:actual'; // versión anterior, sin histórico
+let ultimoHistorico = [];
 
 function aviso(texto, error = false) {
   $('guardado').textContent = texto;
   $('guardado').className = 'guardado' + (error ? ' error' : '');
 }
 
+function leerTodas() {
+  try { return JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) { return {}; }
+}
+
+function escribirTodas(cenas) {
+  try { localStorage.setItem(CLAVE, JSON.stringify(cenas)); return true; }
+  catch (e) { aviso('No se ha podido guardar en el móvil', true); return false; }
+}
+
+function resumir(e) {
+  const { filas, bebida, comida, sociedad } = calcular(e);
+  return { comensales: filas.length, total: bebida + comida, sociedad };
+}
+
+// La cena que hubiera en la versión anterior (sin histórico) pasa al histórico.
+function migrar() {
+  try {
+    const vieja = JSON.parse(localStorage.getItem(CLAVE_ANTIGUA));
+    if (Array.isArray(vieja?.personas) && vieja.personas.length) {
+      const cenas = leerTodas();
+      const est = { ...vacio(), ...vieja };
+      cenas[nuevoId()] = { actualizado: Date.now(), estado: est, resumen: resumir(est) };
+      if (!escribirTodas(cenas)) return;
+    }
+    localStorage.removeItem(CLAVE_ANTIGUA);
+  } catch (e) { /* nada que migrar */ }
+}
+
 function editado() {
   actualizar();
-  try {
-    localStorage.setItem(CLAVE, JSON.stringify(estado));
-    aviso('Guardado en este móvil');
-  } catch (e) {
-    aviso('No se ha podido guardar en el móvil', true);
-  }
+  const cenas = leerTodas();
+  cenas[cena.id] = { actualizado: Date.now(), estado, resumen: resumir(estado) };
+  if (escribirTodas(cenas)) { aviso('Guardado en este móvil'); cargarHistorico(); }
 }
 
-function cargar() {
-  try {
-    const guardada = JSON.parse(localStorage.getItem(CLAVE));
-    if (Array.isArray(guardada?.personas)) estado = { ...vacio(), ...guardada };
-  } catch (e) { /* si no hay nada guardado, se empieza de cero */ }
+function empezarNueva() {
+  cena = { id: nuevoId() };
+  estado = vacio();
   mostrar();
-  aviso('Los datos se guardan solo en este móvil');
+  aviso('Cena nueva (se guarda al escribir)');
+  pintarHistorico();
 }
 
+function abrir(id) {
+  const c = leerTodas()[id];
+  if (!c) return abrirUltima();
+  cena = { id };
+  estado = { ...vacio(), ...c.estado };
+  mostrar();
+  aviso('Guardado en este móvil');
+  pintarHistorico();
+}
+
+function cargarHistorico() {
+  ultimoHistorico = Object.entries(leerTodas())
+    .map(([id, c]) => ({ id, fecha: c.estado?.fecha, actualizado: c.actualizado, resumen: c.resumen }))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.actualizado - a.actualizado);
+  pintarHistorico();
+}
+
+function abrirUltima() {
+  cargarHistorico();
+  if (ultimoHistorico.length) abrir(ultimoHistorico[0].id);
+  else empezarNueva();
+}
+
+function pintarHistorico() {
+  const filas = ultimoHistorico.map(h => {
+    const fecha = String(h.fecha || '').split('-').reverse().join('/') || 'Sin fecha';
+    const abrirla = crear('button', { type: 'button', className: 'abrir' + (h.id === cena.id ? ' actual' : ''),
+      textContent: `${fecha} · ${h.resumen?.comensales ?? 0} ${h.resumen?.comensales === 1 ? 'comensal' : 'comensales'} · ${euros(h.resumen?.total ?? 0)}`,
+      onclick: () => { abrir(h.id); scrollTo(0, 0); } });
+    const borrar = crear('button', { type: 'button', textContent: '✕', ariaLabel: 'Borrar la cena del ' + fecha,
+      onclick: () => borrarCena(h.id, fecha) });
+    return crear('div', { className: 'fila' }, abrirla, borrar);
+  });
+  $('historico').replaceChildren(...(filas.length ? filas : [crear('p', { textContent: 'Todavía no hay cenas guardadas.' })]));
+}
+
+function borrarCena(id, fecha) {
+  if (!confirm(`¿Borrar la cena del ${fecha}? No se puede deshacer.`)) return;
+  const cenas = leerTodas();
+  delete cenas[id];
+  if (!escribirTodas(cenas)) return;
+  if (id === cena.id) abrirUltima();
+  else cargarHistorico();
+}
+
+// ---- Copia de seguridad ----
+// Exporta todas las cenas a un archivo .json; al importarlo se añaden las que falten
+// y se actualizan las que en la copia sean más recientes. No se borra nada.
+$('exportar').onclick = async () => {
+  const nombre = 'cuentas-cena-' + hoy() + '.json';
+  const datos = JSON.stringify({ app: 'cuentas-cena', formato: 1, exportado: new Date().toISOString(), cenas: leerTodas() }, null, 2);
+  const archivo = new File([datos], nombre, { type: 'application/json' });
+  // En el móvil se abre el menú de compartir (guardar en Archivos, WhatsApp, correo…).
+  if (navigator.canShare?.({ files: [archivo] })) {
+    try { await navigator.share({ files: [archivo], title: nombre }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const enlace = crear('a', { href: URL.createObjectURL(archivo), download: nombre });
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+};
+
+$('importar').onclick = () => $('archivoCopia').click();
+
+$('archivoCopia').onchange = async ev => {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  let copia;
+  try { copia = JSON.parse(await f.text()); } catch (e) { copia = null; }
+  if (copia?.app !== 'cuentas-cena' || !copia.cenas || typeof copia.cenas !== 'object') {
+    return alert('Ese archivo no es una copia de Cuentas de la cena.');
+  }
+  const cenas = leerTodas();
+  let nuevas = 0, actualizadas = 0;
+  for (const [id, c] of Object.entries(copia.cenas)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id) || !Array.isArray(c?.estado?.personas)) continue;
+    if (!cenas[id]) nuevas++;
+    else if ((c.actualizado || 0) > (cenas[id].actualizado || 0)) actualizadas++;
+    else continue;
+    cenas[id] = c;
+  }
+  if (!escribirTodas(cenas)) return;
+  alert(`Copia importada: ${nuevas} ${nuevas === 1 ? 'cena nueva' : 'cenas nuevas'}, ${actualizadas} ${actualizadas === 1 ? 'actualizada' : 'actualizadas'}.`);
+  if (cenas[cena.id]) abrir(cena.id); else abrirUltima();
+};
+
+$('fecha').onchange = ev => { estado.fecha = ev.target.value || hoy(); ev.target.value = estado.fecha; editado(); };
 $('bebida').oninput = ev => { estado.bebida = ev.target.value; editado(); };
 $('cuota').oninput = ev => { estado.cuota = ev.target.value; editado(); };
 
@@ -269,15 +407,8 @@ $('alta').onsubmit = ev => {
   $('nombre').focus();
 };
 
-// Empieza de cero (la cena actual se borra).
-$('nueva').onclick = () => {
-  if (estado.personas.length && !confirm('¿Empezar una cena nueva? Se borra la actual.')) return;
-  estado = vacio();
-  try { localStorage.removeItem(CLAVE); } catch (e) {}
-  mostrar();
-  aviso('Cena nueva');
-  scrollTo(0, 0);
-};
+// La cena anterior se queda en el histórico.
+$('nueva').onclick = () => { empezarNueva(); scrollTo(0, 0); };
 
 // ---- Calculadora ----
 // Recuerda el último campo de importe tocado para poder poner ahí el resultado.
@@ -352,7 +483,9 @@ $('calc').addEventListener('keydown', ev => {
   if (/^[\d+(),×÷−=⌫C]$/.test(k)) { ev.preventDefault(); tecla(k); }
 });
 
-cargar();
+migrar();
+mostrar();
+abrirUltima();
 
 // Guarda la app en el móvil para que funcione sin conexión.
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
