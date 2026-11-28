@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuentas de la cena</title>
+<!-- Para añadirla a la pantalla de inicio: icono propio y abrir a pantalla completa -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" type="image/png" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuentas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181b" media="(prefers-color-scheme: dark)">
+<style>
+  :root { --fondo:#f4f4f1; --caja:#fff; --texto:#1f2328; --suave:#6b7078; --borde:#d9d9d3; --acento:#1f6f54; --paga:#a33a2a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#16181b; --caja:#202327; --texto:#e8e8e6; --suave:#9aa0a8; --borde:#363a40; --acento:#5fc49f; --paga:#f08a78; }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:16px/1.4 system-ui,sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.4rem; margin:8px 0 16px; }
+  .caja { background:var(--caja); border:1px solid var(--borde); border-radius:10px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:.85rem; color:var(--suave); }
+  input, button { font:inherit; color:inherit; background:var(--caja); border:1px solid var(--borde); border-radius:8px; padding:10px; min-height:44px; }
+  /* 16px como mínimo: con menos, el iPhone hace zoom al tocar el campo
+     (los campos heredaban el tamaño pequeño de la etiqueta). */
+  input, button { font-size:1rem; }
+  input { width:100%; margin-top:4px; }
+  /* En iPhone el campo de fecha se salía de la caja y quedaba centrado. */
+  input[type="date"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; text-align:left; }
+  input[type="date"]::-webkit-date-and-time-value { text-align:left; }
+  button { cursor:pointer; }
+  /* Fecha, bebida y cuota en una sola fila; la fecha un poco más ancha. */
+  .datos { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; }
+  .datos label { min-width:0; }
+  .datos input { display:block; padding:10px 8px; }
+  .alta { display:flex; gap:8px; }
+  .alta input { margin:0; flex:1; min-width:0; }
+  .principal { background:var(--acento); border-color:var(--acento); color:var(--caja); font-weight:600; }
+  .cabecera { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+  .cabecera strong { font-size:1.1rem; overflow-wrap:anywhere; }
+  .anfitrion { display:flex; align-items:center; gap:6px; margin-left:auto; }
+  .marca { display:flex; align-items:center; gap:6px; min-height:44px; }
+  .anfitrion input, .marca input { width:20px; height:20px; min-height:0; margin:0; }
+  .detalle { font-size:.85rem; color:var(--suave); margin:10px 0 4px; }
+  .final { font-size:1.25rem; font-weight:700; }
+  .paga { color:var(--paga); }
+  .recibe { color:var(--acento); }
+  .resumen div { display:flex; justify-content:space-between; gap:10px; }
+  .guardado { font-size:.85rem; color:var(--suave); margin:-10px 0 12px; }
+  .guardado.error { color:var(--paga); font-weight:600; }
+  summary { cursor:pointer; min-height:32px; font-weight:600; }
+  .fila { display:flex; gap:8px; margin-top:8px; }
+  .fila .abrir { flex:1; text-align:left; }
+  .fila .actual { border-color:var(--acento); border-width:2px; }
+  /* Calculadora */
+  .titulo { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .titulo button { font-size:1.4rem; padding:6px 12px; }
+  dialog { border:1px solid var(--borde); border-radius:12px; background:var(--caja); color:var(--texto);
+           padding:14px; width:min(340px, calc(100% - 32px)); }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  .pantalla { font-size:2rem; text-align:right; min-height:2.8rem; overflow-wrap:anywhere; }
+  .previa { text-align:right; color:var(--suave); min-height:1.4rem; margin-bottom:8px; }
+  .teclas { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .teclas button { font-size:1.3rem; min-height:52px; touch-action:manipulation; }
+  .teclas .op { color:var(--acento); font-weight:600; }
+  #usar, #cerrarCalc { width:100%; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="titulo">
+    <h1>Cuentas de la cena</h1>
+    <button type="button" id="abrirCalc" aria-label="Calculadora" title="Calculadora">🧮</button>
+  </div>
+
+  <dialog id="calc" aria-label="Calculadora">
+    <div class="pantalla" id="pantalla">0</div>
+    <div class="previa" id="previa"></div>
+    <div class="teclas" id="teclas"></div>
+    <button type="button" id="usar" class="principal" hidden></button>
+    <button type="button" id="cerrarCalc">Cerrar</button>
+  </dialog>
+
+  <div class="guardado" id="guardado" role="status">Cargando…</div>
+
+  <section class="caja datos">
+    <label>Fecha
+      <input id="fecha" type="date">
+    </label>
+    <label>Bebida (€)
+      <input id="bebida" inputmode="decimal" placeholder="0" aria-label="Total bebida (€)">
+    </label>
+    <label>Cuota (€)
+      <input id="cuota" inputmode="decimal" aria-label="Cuota fija para la sociedad (€)">
+    </label>
+  </section>
+
+  <form class="caja alta" id="alta">
+    <input id="nombre" placeholder="Nombre del comensal" autocomplete="off" aria-label="Nombre del comensal">
+    <button class="principal">Añadir</button>
+  </form>
+
+  <div id="lista"></div>
+
+  <section class="caja resumen" id="resumen"></section>
+  <button id="nueva">Nueva cena</button>
+</main>
+
+<script>
+const hoy = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
+const vacio = () => ({ fecha: hoy(), bebida: '', cuota: '5', anfitrion: null, siguienteId: 1, personas: [] });
+
+
+let estado = vacio();
+
+const $ = id => document.getElementById(id);
+// Todo se calcula en céntimos para no arrastrar errores de decimales.
+const centimos = texto => Math.max(0, Math.round(parseFloat(String(texto).replace(',', '.')) * 100) || 0);
+const euros = c => (c / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+
+// Reparte un total en n partes; los céntimos sueltos van de uno en uno desde "inicio".
+function repartir(total, n, inicio) {
+  const base = Math.floor(total / n), resto = total - base * n;
+  return Array.from({ length: n }, (_, i) => base + ((i - inicio + n) % n < resto ? 1 : 0));
+}
+
+function calcular(e) {
+  const n = e.personas.length;
+  const bebida = centimos(e.bebida), cuota = centimos(e.cuota);
+  // Los de "solo bebida" no entran en la comida; la cuota solo si se marca.
+  const cenan = e.personas.filter(p => !p.soloBebida);
+  const comida = cenan.reduce((s, p) => s + centimos(p.comida), 0);
+  if (!n) return { bebida, comida, sociedad: bebida, filas: [] };
+  const parteBebida = repartir(bebida, n, 0);
+  const partesComida = repartir(comida, cenan.length, (bebida % n) % cenan.length);
+  const filas = e.personas.map((p, i) => {
+    const esAnfitrion = p.id === e.anfitrion;
+    const soloBebida = !!p.soloBebida;
+    const fija = esAnfitrion || (soloBebida && !p.pagaCuota) ? 0 : cuota;
+    const puesto = soloBebida ? 0 : centimos(p.comida);
+    const parteComida = soloBebida ? 0 : partesComida[cenan.indexOf(p)];
+    return { id: p.id, esAnfitrion, soloBebida, parteBebida: parteBebida[i], parteComida,
+             fija, puesto, final: parteBebida[i] + parteComida + fija - puesto };
+  });
+  // La bebida no la adelanta nadie: va a la sociedad junto con las cuotas.
+  const sociedad = bebida + filas.reduce((s, f) => s + f.fija, 0);
+  return { bebida, comida, sociedad, filas };
+}
+
+function crear(etiqueta, props = {}, ...hijos) {
+  const el = Object.assign(document.createElement(etiqueta), props);
+  el.append(...hijos);
+  return el;
+}
+
+// Redibuja la lista (solo al añadir o quitar, para no perder el foco al escribir).
+function pintarLista() {
+  const ids = estado.personas.map(p => p.id);
+  if (!ids.includes(estado.anfitrion)) estado.anfitrion = ids[0] ?? null;
+
+  $('lista').replaceChildren(...estado.personas.map(p => {
+    const radio = crear('input', { type: 'radio', name: 'anfitrion', checked: p.id === estado.anfitrion,
+      onchange: () => { estado.anfitrion = p.id; editado(); } });
+    const quitar = crear('button', { type: 'button', textContent: '✕', ariaLabel: 'Quitar a ' + p.nombre,
+      onclick: () => {
+        if (!confirm('¿Quitar a ' + p.nombre + '?')) return;
+        estado.personas = estado.personas.filter(x => x.id !== p.id);
+        pintarLista();
+        editado();
+      } });
+    const comida = crear('input', { inputMode: 'decimal', placeholder: '0', value: p.comida,
+      oninput: ev => { p.comida = ev.target.value; editado(); } });
+
+    const campoComida = crear('label', { hidden: !!p.soloBebida }, 'Ha puesto en comida (€)', comida);
+    const casilla = crear('input', { type: 'checkbox', checked: !!p.soloBebida,
+      onchange: ev => { p.soloBebida = ev.target.checked; campoComida.hidden = p.soloBebida; editado(); } });
+
+    const casillaCuota = crear('input', { type: 'checkbox', checked: !!p.pagaCuota,
+      onchange: ev => { p.pagaCuota = ev.target.checked; editado(); } });
+
+    return crear('section', { className: 'caja' },
+      crear('div', { className: 'cabecera' },
+        crear('strong', { textContent: p.nombre }),
+        crear('label', { className: 'anfitrion' }, radio, 'Anfitrión'),
+        quitar),
+      crear('label', { className: 'marca' }, casilla, 'Solo bebida'),
+      crear('label', { className: 'marca', id: 'cuota' + p.id }, casillaCuota, 'Paga cuota'),
+      campoComida,
+      crear('div', { className: 'detalle', id: 'detalle' + p.id }),
+      crear('div', { className: 'final', id: 'final' + p.id }));
+  }));
+  actualizar();
+}
+
+function actualizar() {
+  const { bebida, comida, sociedad, filas } = calcular(estado);
+  for (const f of filas) {
+    const fija = f.esAnfitrion ? 'sin cuota' : 'cuota ' + euros(f.fija);
+    // La opción de cuota solo se ofrece a los de "solo bebida" que no son anfitrión.
+    $('cuota' + f.id).hidden = !f.soloBebida || f.esAnfitrion;
+    $('detalle' + f.id).textContent =
+      (f.soloBebida ? `Bebida ${euros(f.parteBebida)}` + (f.fija ? ` · ${fija}` : '')
+                    : `Bebida ${euros(f.parteBebida)} · comida ${euros(f.parteComida)} · ${fija}`) +
+      (f.puesto ? ` · ya ha puesto ${euros(f.puesto)}` : '');
+    const final = $('final' + f.id);
+    final.textContent = f.final > 0 ? 'Tiene que pagar ' + euros(f.final)
+                      : f.final < 0 ? 'Tiene que recibir ' + euros(-f.final)
+                      : 'En paz';
+    final.className = 'final ' + (f.final > 0 ? 'paga' : f.final < 0 ? 'recibe' : '');
+  }
+  $('resumen').replaceChildren(...[
+    ['Comensales', filas.length],
+    ['Total bebida', euros(bebida)],
+    ['Total comida', euros(comida)],
+    ['Total cena (sin cuotas)', euros(bebida + comida)],
+    ['Para la sociedad (bebida + cuotas)', euros(sociedad)],
+  ].map(([k, v]) => crear('div', {}, crear('span', { textContent: k }), crear('span', { textContent: v }))));
+}
+
+function mostrar() {
+  $('fecha').value = estado.fecha;
+  $('bebida').value = estado.bebida;
+  $('cuota').value = estado.cuota;
+  pintarLista();
+}
+
+// ---- Guardado en este móvil ----
+// Solo se guarda la cena del momento, en el propio móvil, para no perderla
+// si se cierra la app a mitad de cena. No se envía nada a ningún sitio.
+const CLAVE = 'cuentas-cena:actual';
+
+function aviso(texto, error = false) {
+  $('guardado').textContent = texto;
+  $('guardado').className = 'guardado' + (error ? ' error' : '');
+}
+
+function editado() {
+  actualizar();
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(estado));
+    aviso('Guardado en este móvil');
+  } catch (e) {
+    aviso('No se ha podido guardar en el móvil', true);
+  }
+}
+
+function cargar() {
+  try {
+    const guardada = JSON.parse(localStorage.getItem(CLAVE));
+    if (Array.isArray(guardada?.personas)) estado = { ...vacio(), ...guardada };
+  } catch (e) { /* si no hay nada guardado, se empieza de cero */ }
+  mostrar();
+  aviso('Los datos se guardan solo en este móvil');
+}
+
+$('fecha').onchange = ev => { estado.fecha = ev.target.value || hoy(); ev.target.value = estado.fecha; editado(); };
+$('bebida').oninput = ev => { estado.bebida = ev.target.value; editado(); };
+$('cuota').oninput = ev => { estado.cuota = ev.target.value; editado(); };
+
+$('alta').onsubmit = ev => {
+  ev.preventDefault();
+  const nombre = $('nombre').value.trim();
+  if (!nombre) return;
+  estado.personas.push({ id: estado.siguienteId++, nombre, comida: '' });
+  $('nombre').value = '';
+  pintarLista();
+  editado();
+  $('nombre').focus();
+};
+
+// Empieza de cero (la cena actual se borra).
+$('nueva').onclick = () => {
+  if (estado.personas.length && !confirm('¿Empezar una cena nueva? Se borra la actual.')) return;
+  estado = vacio();
+  try { localStorage.removeItem(CLAVE); } catch (e) {}
+  mostrar();
+  aviso('Cena nueva');
+  scrollTo(0, 0);
+};
+
+// ---- Calculadora ----
+// Recuerda el último campo de importe tocado para poder poner ahí el resultado.
+let expr = '', ultimoCampo = null, recienCalculado = false;
+const aTexto = n => String(n).replace('.', ',');
+
+document.addEventListener('focusin', ev => {
+  if (ev.target.matches?.('input[inputmode="decimal"]')) ultimoCampo = ev.target;
+});
+
+function nombreCampo(c) {
+  const persona = c.closest('section')?.querySelector('strong')?.textContent;
+  return persona ? 'comida de ' + persona : c.closest('label').firstChild.textContent.trim();
+}
+
+function resultado() {
+  let e = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/,/g, '.');
+  if (!e || !/^[\d+\-*/().]*$/.test(e)) return null;
+  e = e.replace(/(^|[^\d.])0+(?=\d)/g, '$1'); // "08" o "012" se leen como 8 y 12
+  try {
+    const r = Function('return (' + e + ')')();
+    return Number.isFinite(r) ? Math.round(r * 100) / 100 : null;
+  } catch (err) { return null; }
+}
+
+function pintarCalc() {
+  $('pantalla').textContent = expr || '0';
+  const r = resultado();
+  $('previa').textContent = r !== null && /[+×÷−*/-]/.test(expr.slice(1)) ? '= ' + aTexto(r) : '';
+  const campo = ultimoCampo?.isConnected ? ultimoCampo : null;
+  $('usar').hidden = !campo;
+  if (campo) $('usar').textContent = 'Poner en ' + nombreCampo(campo);
+}
+
+function tecla(k) {
+  if (k === 'C') expr = '';
+  else if (k === '⌫') expr = expr.slice(0, -1);
+  else if (k === '=') { const r = resultado(); if (r !== null) expr = aTexto(r); }
+  else {
+    if (recienCalculado && /[\d,(]/.test(k)) expr = ''; // tras "=", un número empieza de cero
+    expr += k;
+  }
+  recienCalculado = k === '=';
+  pintarCalc();
+}
+
+$('teclas').append(...['C', '⌫', '(', ')', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', ',', '=', '+']
+  .map(k => crear('button', { type: 'button', textContent: k, className: /[\d,]/.test(k) ? '' : 'op', onclick: () => tecla(k) })));
+
+$('abrirCalc').onclick = () => {
+  // Empieza con lo que ya hay en el campo, para poder sumarle cosas.
+  const valor = ultimoCampo?.isConnected ? ultimoCampo.value.trim().replace('.', ',') : '';
+  expr = /^\d+(,\d*)?$/.test(valor) ? valor : '';
+  recienCalculado = !!expr;
+  pintarCalc();
+  $('calc').showModal();
+};
+
+$('usar').onclick = () => {
+  const r = resultado();
+  if (r === null || !ultimoCampo?.isConnected) return;
+  ultimoCampo.value = aTexto(Math.max(0, r));
+  ultimoCampo.dispatchEvent(new Event('input'));
+  $('calc').close();
+};
+
+$('cerrarCalc').onclick = () => $('calc').close();
+
+// En el PC también se puede usar con el teclado.
+$('calc').addEventListener('keydown', ev => {
+  const k = { '*': '×', '/': '÷', '-': '−', '.': ',', Enter: '=', Backspace: '⌫', Delete: 'C' }[ev.key] ?? ev.key;
+  if (/^[\d+(),×÷−=⌫C]$/.test(k)) { ev.preventDefault(); tecla(k); }
+});
+
+cargar();
+
+// Guarda la app en el móvil para que funcione sin conexión.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
